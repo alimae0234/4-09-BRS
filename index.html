@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barangay Resource Portal</title>
+  
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+  <style>
+    :root {
+      --pink: #FFC0CB;
+      --dark: #000000;
+      --blue: #0056B3;
+      --green: #008000;
+      --red: #CC0000;
+      --grey: #555555;
+      --border: 2px solid #000;
+      --glass: rgba(255, 255, 255, 0.85);
+    }
+
+    body { 
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+      margin: 0; 
+      background-color: #f0f2f5;
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(179, 212, 255, 0.4) 0, transparent 50%), 
+        radial-gradient(at 50% 0%, rgba(255, 192, 203, 0.3) 0, transparent 50%), 
+        radial-gradient(at 100% 0%, rgba(255, 230, 179, 0.3) 0, transparent 50%);
+      background-attachment: fixed;
+      color: #333;
+    }
+
+    #app { min-height: 100vh; display: flex; flex-direction: column; }
+    .screen { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px; animation: fadeIn 0.4s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: scale(0.98); } to { opacity: 1; transform: scale(1); } }
+    .hidden { display: none !important; }
+
+    .form-container, .form-grid { background: var(--glass); backdrop-filter: blur(12px); padding: 30px; border: var(--border); width: 100%; max-width: 700px; box-shadow: 10px 10px 0px rgba(0, 0, 0, 0.05); }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+    .full-width { grid-column: span 2; }
+    input, select { padding: 12px; margin-top: 5px; border: var(--border); font-size: 16px; width: 100%; box-sizing: border-box; background: rgba(255, 255, 255, 0.9); }
+    label { font-weight: bold; font-size: 14px; color: #444; text-transform: uppercase; letter-spacing: 0.5px; }
+    .req { color: var(--red); }
+
+    .btn { padding: 15px 25px; font-weight: bold; border: var(--border); cursor: pointer; margin: 5px; transition: all 0.2s; border-radius: 0; }
+    .btn:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0px rgba(0,0,0,0.1); }
+    .primary { background: var(--blue); color: white; }
+    .secondary { background: var(--grey); color: white; }
+    .dark { background: var(--dark); color: white; }
+    .success { background: var(--green); color: white; }
+    .danger { background: var(--red); color: white; }
+    .full { width: 100%; max-width: 760px; margin-top: 20px; }
+    .small { min-width: 90px; padding: 8px 12px; font-size: 11px; margin: 2px; }
+
+    .stock-banner { background: var(--dark); color: #fff; padding: 12px; border: var(--border); margin-bottom: 20px; width: 100%; max-width: 760px; text-align: center; font-weight: bold; }
+    .tabs { display: flex; width: 100%; max-width: 1000px; }
+    .tab-btn { padding: 12px 20px; border: var(--border); background: rgba(255, 255, 255, 0.5); cursor: pointer; font-weight: bold; border-bottom: none; margin-right: 2px; }
+    .tab-btn.active { background: var(--blue); color: white; }
+
+    .table-container { width: 100%; max-width: 1000px; background: white; border: var(--border); overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 900px; }
+    th { background: #f8f9fa; color: #333; border-bottom: var(--border); padding: 15px; }
+    td { padding: 12px; border-bottom: 1px solid #eee; text-align: center; font-size: 14px; }
+
+    #custom-notification-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 2000; backdrop-filter: blur(4px); }
+    .notif-box { background: white; padding: 40px; border: var(--border); text-align: center; max-width: 450px; width: 85%; box-shadow: 10px 10px 0px rgba(0,0,0,0.2); }
+    .notif-box p { font-weight: bold; margin-bottom: 25px; font-size: 18px; line-height: 1.4; color: black; }
+    .pink-footer { background: var(--pink); color: black; font-weight: bold; padding: 15px 20px; border-top: var(--border); position: sticky; bottom: 0; width: 100%; box-sizing: border-box; z-index: 100; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <div id="app">
+    <div id="role-selection" class="screen">
+      <h1 style="text-transform: uppercase; letter-spacing: 2px;">Barangay Resource Portal</h1>
+      <div class="button-group">
+        <button onclick="showScreen('resident-form')" class="btn primary">Borrow Resources</button>
+        <button onclick="showScreen('doc-form')" class="btn secondary">Request Documents</button>
+        <button onclick="showScreen('track-request')" class="btn secondary">Track My Request</button>
+        <button onclick="showScreen('admin-login')" class="btn dark">Admin Login</button>
+      </div>
+    </div>
+
+    <div id="resident-form" class="screen hidden">
+      <div class="header" style="width: 100%; max-width: 700px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h2 style="margin:0">Resource Borrowing Form</h2>
+        <button onclick="showScreen('role-selection')" class="btn dark small">BACK</button>
+      </div>
+      <div id="stock-monitor" class="stock-banner">Synchronizing with Cloud...</div>
+      <div class="form-grid">
+        <div class="input-group"><label>Full Name <span class="req">*</span></label><input type="text" id="res-name"></div>
+        <div class="input-group"><label>Contact <span class="req">*</span></label><input type="text" id="res-contact" placeholder="11-12 digits"></div>
+        <div class="input-group full-width"><label>Home Address <span class="req">*</span></label><input type="text" id="res-address"></div>
+        <div class="input-group"><label>Select Resource <span class="req">*</span></label><select id="res-item"></select></div>
+        <div class="input-group"><label>Quantity <span class="req">*</span></label><input type="number" id="res-qty"></div>
+        <div class="input-group"><label>Pickup Date <span class="req">*</span></label><input type="date" id="res-pickup"></div>
+        <div class="input-group"><label>Return Date <span class="req">*</span></label><input type="date" id="res-return"></div>
+      </div>
+      <button onclick="submitBorrow()" class="btn success full">Submit Borrow Request</button>
+    </div>
+
+    <div id="doc-form" class="screen hidden">
+      <div class="header" style="width: 100%; max-width: 700px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h2 style="margin:0">Official Document Request</h2>
+        <button onclick="showScreen('role-selection')" class="btn dark small">BACK</button>
+      </div>
+      <div class="form-container">
+        <div class="input-group"><label>Full Name <span class="req">*</span></label><input type="text" id="doc-name"></div>
+        <div class="input-group"><label>Contact <span class="req">*</span></label><input type="text" id="doc-contact"></div>
+        <div class="input-group"><label>Civil Status <span class="req">*</span></label>
+          <select id="doc-civil"><option>Single</option><option>Married</option><option>Widowed</option><option>Separated</option></select>
+        </div>
+        <div class="input-group full-width"><label>Home Address <span class="req">*</span></label><input type="text" id="doc-address"></div>
+        <div class="input-group"><label>Document Type <span class="req">*</span></label>
+          <select id="doc-type"><option>Barangay Clearance</option><option>Certificate of Indigency</option><option>Certificate of Residency</option><option>Barangay ID</option></select>
+        </div>
+        <div class="input-group"><label>Purpose <span class="req">*</span></label><input type="text" id="doc-purpose"></div>
+        <button onclick="submitDoc()" class="btn primary full" style="margin-top:20px">Submit Document Request</button>
+      </div>
+    </div>
+
+    <div id="track-request" class="screen hidden">
+      <h2>Track Your Requests</h2>
+      <div class="form-container">
+        <input type="text" id="track-name" placeholder="Enter Exact Registered Name">
+        <div class="button-group">
+          <button onclick="performSearch()" class="btn success">Search Status</button>
+          <button onclick="showScreen('role-selection')" class="btn dark">BACK</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="admin-login" class="screen hidden">
+      <h2>Admin Access</h2>
+      <div class="form-container">
+        <label>Passcode:</label>
+        <input type="password" id="admin-pass" placeholder="••••" autocomplete="off">
+        <div class="button-group">
+          <button onclick="verifyAdmin()" class="btn success">LOGIN</button>
+          <button onclick="showScreen('role-selection')" class="btn danger">BACK</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="admin-dashboard" class="screen hidden">
+      <div class="header" style="width: 100%; max-width: 1000px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h2 style="margin:0">Admin Dashboard</h2>
+        <button onclick="showScreen('role-selection')" class="btn danger small">EXIT</button>
+      </div>
+      <div class="tabs">
+        <button onclick="setTab('pending')" class="tab-btn active" id="tab-pending">PENDING</button>
+        <button onclick="setTab('approved')" class="tab-btn" id="tab-approved">ACTIVE</button>
+        <button onclick="setTab('returned')" class="tab-btn" id="tab-returned">COMPLETED</button>
+        <button onclick="setTab('rejected')" class="tab-btn" id="tab-rejected">REJECTED</button>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead><tr><th>Name</th><th>Type</th><th>Item/Status</th><th>Qty</th><th>Address</th><th>Contact</th><th>Details</th><th>Actions</th></tr></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="custom-notification-overlay" class="hidden">
+      <div class="notif-box">
+        <p id="notif-text">Message goes here</p>
+        <button id="notif-ok-btn" class="btn success">OK</button>
+      </div>
+    </div>
+
+    <div class="pink-footer">Admin Contact: 0912-345-6789 | Barangay Portal</div>
+  </div>
+
+  <script>
+    // --- FINAL CONFIG (MATCHED TO NEW PROJECT) ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyCl2izBzpHYvCkjcXz5GnuuLMWzJMTUQic",
+      authDomain: "barangay-borrowing-system.firebaseapp.com",
+      databaseURL: "https://barangay-borrowing-system-default-rtdb.firebaseio.com",
+      projectId: "barangay-borrowing-system",
+      storageBucket: "barangay-borrowing-system.firebasestorage.app",
+      messagingSenderId: "579449096423",
+      appId: "1:579449096423:web:ec5470d68f0a503f9d7a42"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const defaultStock = {
+      "Monoblock Chairs": {total: 100, max: 20}, "Tables": {total: 10, max: 3},
+      "Tents": {total: 5, max: 1}, "Basketballs": {total: 5, max: 1},
+      "Volleyballs": {total: 5, max: 1}, "Volleyball Net": {total: 3, max: 1},
+      "L300/H100": {total: 2, max: 1}, "Ambulance": {total: 1, max: 1}
+    };
+
+    let stock = defaultStock;
+    let requests = { pending: [], approved: [], returned: [], rejected: [] };
+    let currentTab = 'pending';
+
+    function init() {
+      db.ref('/').on('value', (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+          stock = data.stock || defaultStock;
+          requests = data.requests || { pending: [], approved: [], returned: [], rejected: [] };
+        } else {
+          stock = defaultStock;
+          requests = { pending: [], approved: [], returned: [], rejected: [] };
+          save();
+        }
+        updateStockDisplay();
+        populateSelect();
+        if (!document.getElementById('admin-dashboard').classList.contains('hidden')) renderTable();
+      });
+    }
+
+    function save() {
+      db.ref('/').set({ stock: stock, requests: requests });
+    }
+
+    function customAlert(msg, onOk = null) {
+      const overlay = document.getElementById('custom-notification-overlay');
+      const text = document.getElementById('notif-text');
+      const btn = document.getElementById('notif-ok-btn');
+      text.innerText = msg;
+      overlay.classList.remove('hidden');
+      btn.onclick = () => { overlay.classList.add('hidden'); if (onOk) onOk(); };
+    }
+
+    function updateStockDisplay() {
+      const banner = document.getElementById('stock-monitor');
+      if(banner) banner.innerText = Object.keys(stock).map(k => `${k}: ${stock[k].total}`).join(' | ');
+    }
+
+    function populateSelect() {
+      const select = document.getElementById('res-item');
+      if(select) select.innerHTML = Object.keys(stock).map(k => `<option value="${k}">${k}</option>`).join('');
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+      document.getElementById(id).classList.remove('hidden');
+      if(id === 'admin-dashboard') renderTable();
+    }
+
+    function validateContact(num) { return /^\d+$/.test(num) && (num.length === 11 || num.length === 12); }
+
+    function submitBorrow() {
+      const name = document.getElementById('res-name').value.trim();
+      const contact = document.getElementById('res-contact').value.trim();
+      const address = document.getElementById('res-address').value.trim();
+      const item = document.getElementById('res-item').value;
+      const qty = parseInt(document.getElementById('res-qty').value);
+      const pick = document.getElementById('res-pickup').value;
+
+      if(!name || !contact || !address || !pick || isNaN(qty)) return customAlert("Please fill all fields!");
+      if(!validateContact(contact)) return customAlert("Invalid contact number.");
+
+      if(!requests.pending) requests.pending = [];
+      requests.pending.unshift({ name, type: 'Borrow', item, qty, contact, address, pickup: pick, info: 'Resident', detail: 'Awaiting Pickup' });
+      save(); 
+      customAlert("Borrow request sent successfully!", () => location.reload());
+    }
+
+    function submitDoc() {
+      const name = document.getElementById('doc-name').value.trim();
+      const contact = document.getElementById('doc-contact').value.trim();
+      const address = document.getElementById('doc-address').value.trim();
+      const type = document.getElementById('doc-type').value;
+
+      if(!name || !contact || !address) return customAlert("Please fill all fields!");
+
+      if(!requests.pending) requests.pending = [];
+      requests.pending.unshift({ name, type: 'Document', item: type, qty: 1, contact, address, pickup: new Date().toLocaleDateString(), info: 'Request', detail: 'Processing' });
+      save();
+      customAlert("Document request sent successfully!", () => location.reload());
+    }
+
+    function renderTable() {
+      const body = document.getElementById('table-body');
+      body.innerHTML = '';
+      const list = requests[currentTab] || [];
+      list.forEach((r, index) => {
+        let actionLabel = r.type === 'Borrow' ? 'Mark Returned' : 'Mark Issued';
+        body.innerHTML += `<tr>
+          <td><b>${r.name}</b></td><td>${r.type}</td><td>${r.item}</td>
+          <td>${r.qty}</td><td>${r.address}</td><td>${r.contact}</td>
+          <td>${currentTab === 'returned' ? r.detail : r.pickup}</td>
+          <td>
+            ${currentTab === 'pending' ? `<button onclick="moveReq(${index}, 'approved')" class="btn success small">Approve</button> <button onclick="moveReq(${index}, 'rejected')" class="btn danger small">Reject</button>` : ''}
+            ${currentTab === 'approved' ? `<button onclick="moveReq(${index}, 'returned')" class="btn primary small">${actionLabel}</button>` : ''}
+            <button onclick="deleteReq(${index})" class="btn dark small">Delete</button>
+          </td>
+        </tr>`;
+      });
+    }
+
+    function moveReq(idx, target) {
+      let list = requests[currentTab] || [];
+      let r = list.splice(idx, 1)[0];
+      if(target === 'approved' && r.type === 'Borrow') { stock[r.item].total -= r.qty; }
+      if(target === 'returned' && r.type === 'Borrow') { stock[r.item].total += r.qty; }
+      if(!requests[target]) requests[target] = [];
+      requests[target].unshift(r);
+      save();
+    }
+
+    function deleteReq(idx) { if(confirm("Delete record?")) { requests[currentTab].splice(idx, 1); save(); } }
+
+    function verifyAdmin() {
+      if(document.getElementById('admin-pass').value === "1234") showScreen('admin-dashboard');
+      else customAlert("Wrong passcode!");
+    }
+
+    function setTab(t) {
+      currentTab = t;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(`tab-${t}`).classList.add('active');
+      renderTable();
+    }
+
+    function performSearch() {
+      const searchName = document.getElementById('track-name').value.trim();
+      if(!searchName) return customAlert("Please enter name.");
+      let found = [];
+      for (let k in requests) {
+        if(requests[k]) {
+          requests[k].forEach(r => {
+            if(r.name === searchName) {
+              found.push(`Resource: ${r.item} | Status: ${k.toUpperCase()}`);
+            }
+          });
+        }
+      }
+      if(found.length > 0) customAlert(`Results for ${searchName}:\n\n${found.join('\n')}`);
+      else customAlert("No records found.");
+    }
+
+    init();
+  </script>
+</body>
+</html>
